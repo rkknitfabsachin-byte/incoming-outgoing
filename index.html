@@ -1,0 +1,699 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>RK KNIT FAB — Incoming & Outgoing Dashboard</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+
+<style>
+  :root{
+    --bg:#0b0f14;
+    --card:rgba(255,255,255,0.06);
+    --text:#eef2f8;
+    --muted:#a1a7b3;
+    --accent:#66d1ff;
+    --ring:rgba(255,255,255,0.14);
+    --shadow:0 12px 30px rgba(0,0,0,.35);
+  }
+  .light{
+    --bg:#f6f8fc;
+    --card:rgba(255,255,255,0.8);
+    --text:#0f1420;
+    --muted:#5f6673;
+    --accent:#0b77ff;
+    --ring:rgba(0,0,0,0.08);
+    --shadow:0 10px 24px rgba(0,0,0,.08);
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0; font-family:Inter,system-ui,Segoe UI,Roboto,Arial;
+    background:linear-gradient(160deg, var(--bg), #0f1320 40%, var(--bg) 100%);
+    color:var(--text); transition:.3s ease background,.3s ease color;
+  }
+
+  /* NAVBAR */
+  .nav{ position:fixed; top:18px; left:50%; transform:translateX(-50%); width:95%; max-width:1200px; z-index:50; }
+  .nav-inner{
+    backdrop-filter:blur(14px) saturate(120%);
+    background:var(--card); border:1px solid var(--ring); border-radius:18px;
+    box-shadow:var(--shadow); padding:12px 14px;
+    display:flex; align-items:center; justify-content:space-between; gap:10px;
+  }
+  .brand{font-weight:800; letter-spacing:.3px}
+  .nav-right{display:flex; gap:8px; align-items:center; flex-wrap:wrap}
+  .tab{padding:10px 14px; border-radius:12px; border:1px solid var(--ring); background:transparent; color:inherit; cursor:pointer; font-weight:600}
+  .tab.active{background:var(--accent); color:#001119; border:none}
+  .theme{border:1px solid var(--ring); background:transparent; color:inherit; padding:10px 14px; border-radius:12px; cursor:pointer}
+
+  .wrap{max-width:1200px; width:95%; margin:100px auto 40px;}
+  .card{
+    backdrop-filter:blur(14px) saturate(120%); background:var(--card); border:1px solid var(--ring);
+    border-radius:18px; box-shadow:var(--shadow); padding:16px; margin-bottom:18px;
+  }
+  .subtabs{ display:flex; gap:8px; flex-wrap:wrap; margin:8px 0 16px 0; }
+  .sub{ padding:8px 12px; border-radius:10px; border:1px solid var(--ring); background:transparent; color:inherit; cursor:pointer; font-weight:600; }
+  .sub.active{ background:var(--accent); color:#001119; border:none; }
+
+  /* Grid + inputs */
+  .grid{display:grid; gap:14px; grid-template-columns:repeat(auto-fit,minmax(180px,1fr))}
+  label{font-size:13px; color:var(--muted)}
+  select,input[type="text"],input[type="date"],input[type="month"]{
+    width:100%; padding:12px; border-radius:12px; border:1px solid var(--ring);
+    background:rgba(16,22,33,.55); color:inherit; outline:none; transition:.2s;
+  }
+  .light select,.light input{background:rgba(255,255,255,.95)}
+  select:focus,input:focus{border-color:var(--accent); box-shadow:0 0 0 3px rgba(102,209,255,.18)}
+
+  /* Chips */
+  .chips{display:flex; gap:8px; flex-wrap:wrap; margin-top:8px}
+  .chip{padding:8px 12px; border-radius:999px; border:1px solid var(--ring); background:transparent; color:inherit; cursor:pointer; font-size:13px}
+  .chip.active{background:var(--accent); color:#001119; border-color:transparent; font-weight:700}
+
+  /* Buttons */
+  .row{display:flex; gap:10px; flex-wrap:wrap}
+  .btn{padding:12px 14px; border-radius:12px; border:1px solid var(--ring); background:transparent; color:inherit; cursor:pointer}
+  .btn.primary{background:var(--accent); color:#001119; border:none; font-weight:700}
+
+  /* Summary + table */
+  .summary{display:flex; gap:18px; flex-wrap:wrap}
+  .summary .k{color:var(--muted)}
+  .table-wrap{overflow-x:auto}
+  table{width:100%; border-collapse:collapse}
+  th{padding:10px; text-align:left; font-size:13px; color:var(--muted); border-bottom:1px solid var(--ring)}
+  td{padding:12px 10px; border-bottom:1px solid rgba(255,255,255,.06)}
+  .qty{text-align:right; font-weight:700}
+
+  /* Shimmer loader rows */
+  .loader{height:14px; width:100%; background:linear-gradient(90deg,rgba(255,255,255,.06),rgba(255,255,255,.16),rgba(255,255,255,.06)); background-size:200% 100%; animation:shimmer 1.2s linear infinite; border-radius:6px}
+  @keyframes shimmer{from{background-position:-200% 0} to{background-position:200% 0}}
+  .loader-row{background:transparent}
+  .loader-cell{padding:14px 10px}
+
+  /* Mobile card rows */
+  @media(max-width:900px){
+    th{display:none}
+    table,tbody,tr,td{display:block; width:100%}
+    tr{border:1px solid var(--ring); border-radius:14px; padding:10px; margin:10px 0; background:rgba(0,0,0,.08)}
+    .light tr{background:rgba(255,255,255,.95)}
+    td{border:none; display:flex; justify-content:space-between; padding:8px 6px}
+    td::before{content:attr(data-label); color:var(--muted); font-size:12px; padding-right:10px}
+  }
+</style>
+</head>
+<body>
+
+<!-- NAV -->
+<div class="nav">
+  <div class="nav-inner">
+    <div class="brand">RK KNIT FAB — Dashboards</div>
+    <div class="nav-right">
+      <button class="tab active" data-root="incoming">Incoming</button>
+      <button class="tab" data-root="outgoing">Outgoing</button>
+      <button class="theme" id="themeBtn">🌙 Dark</button>
+    </div>
+  </div>
+</div>
+
+<div class="wrap">
+
+  <!-- ================= INCOMING ================= -->
+  <section id="root-incoming">
+    <div class="card">
+      <div class="subtabs">
+        <button class="sub active" data-sub="in-browse">Browse</button>
+        <button class="sub" data-sub="in-comp">Comparison</button>
+        <button class="sub" data-sub="in-share">Share Analysis</button>
+      </div>
+    </div>
+
+    <!-- INCOMING: BROWSE -->
+    <section id="in-browse">
+      <div class="card">
+        <h3 style="margin:0 0 8px 0;">Filters</h3>
+        <div class="chips" id="in-chips">
+          <button class="chip" data-days="3">Last 3</button>
+          <button class="chip" data-days="7">Last 7</button>
+          <button class="chip" data-days="30">Last 30</button>
+          <button class="chip" data-month="this">This Month</button>
+        </div>
+        <div class="grid" style="margin-top:10px">
+          <div><label>Party</label><select id="in-party"><option value="">All</option></select></div>
+          <div><label>Yarn</label><select id="in-yarn"><option value="">All</option></select></div>
+          <div><label>Fabric</label><select id="in-fabric"><option value="">All</option></select></div>
+          <div><label>Challan</label><input id="in-challan" type="text" placeholder="Number"></div>
+          <div><label>Date From</label><input id="in-from" type="date"></div>
+          <div><label>Date To</label><input id="in-to" type="date"></div>
+        </div>
+        <div class="row" style="margin-top:12px">
+          <button class="btn primary" id="in-apply">Apply</button>
+          <button class="btn" id="in-reset">Reset</button>
+          <button class="btn primary" id="in-pdf">Export PDF</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="summary">
+          <div><span class="k">Total Qty:</span> <strong><span id="in-total">0</span> kg</strong></div>
+          <div><span class="k">Rows:</span> <strong id="in-rows">0</strong></div>
+          <div><span class="k" id="in-range"></span></div>
+        </div>
+      </div>
+
+      <div class="card table-wrap">
+        <table>
+          <thead>
+            <tr><th>Date</th><th>Challan</th><th>Party</th><th>Yarn</th><th>Fabric</th><th>Qty</th></tr>
+          </thead>
+          <tbody id="in-tbody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- INCOMING: COMPARISON -->
+    <section id="in-comp" style="display:none">
+      <div class="card">
+        <h3 style="margin:0 0 8px 0;">Monthly Comparison</h3>
+        <div class="grid">
+          <div>
+            <label>Parties (multi)</label>
+            <select id="inc-parties" multiple size="8" style="min-height:160px;"></select>
+            <div style="color:var(--muted); font-size:12px; margin-top:6px;">Tip: Ctrl/Cmd + click to multi-select. Empty = All.</div>
+          </div>
+          <div><label>From Month</label><input id="inc-from" type="month"></div>
+          <div><label>To Month</label><input id="inc-to" type="month"></div>
+          <div>
+            <label>Group By</label>
+            <select id="inc-group">
+              <option value="total">Total</option>
+              <option value="yarn">Yarn</option>
+              <option value="fabric">Fabric</option>
+            </select>
+          </div>
+        </div>
+        <div class="row" style="margin-top:12px">
+          <button class="btn primary" id="inc-apply">Compare</button>
+          <button class="btn" id="inc-reset">Reset</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div id="inc-loader" class="loader" style="display:none; height:18px;"></div>
+        <div class="table-wrap" id="inc-table"></div>
+      </div>
+
+      <div class="card">
+        <div style="height:340px;"><canvas id="inc-chart"></canvas></div>
+      </div>
+    </section>
+
+    <!-- INCOMING: SHARE ANALYSIS -->
+    <section id="in-share" style="display:none">
+      <div class="card">
+        <h3 style="margin:0 0 8px 0;">Share Analysis</h3>
+        <div class="grid">
+          <div>
+            <label>Mode</label>
+            <select id="ish-mode">
+              <option value="range">Date Range</option>
+              <option value="monthly">Monthly</option>
+            </select>
+          </div>
+          <div>
+            <label>Group By</label>
+            <select id="ish-group">
+              <option value="party">Party</option>
+              <option value="yarn">Yarn</option>
+              <option value="fabric">Fabric</option>
+            </select>
+          </div>
+
+          <!-- Range fields -->
+          <div class="ish-range-only"><label>Date From</label><input id="ish-from" type="date"></div>
+          <div class="ish-range-only"><label>Date To</label><input id="ish-to" type="date"></div>
+
+          <!-- Monthly fields -->
+          <div class="ish-month-only" style="display:none"><label>From Month</label><input id="ish-fromm" type="month"></div>
+          <div class="ish-month-only" style="display:none"><label>To Month</label><input id="ish-tom" type="month"></div>
+        </div>
+        <div class="row" style="margin-top:12px">
+          <button class="btn primary" id="ish-apply">Analyze</button>
+          <button class="btn" id="ish-reset">Reset</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div id="ish-loader" class="loader" style="display:none; height:18px;"></div>
+        <div class="table-wrap" id="ish-table"></div>
+      </div>
+
+      <div class="card">
+        <div style="height:340px;"><canvas id="ish-chart"></canvas></div>
+      </div>
+    </section>
+  </section>
+
+  <!-- ================= OUTGOING ================= -->
+  <section id="root-outgoing" style="display:none">
+    <div class="card">
+      <div class="subtabs">
+        <button class="sub active" data-sub="out-browse">Browse</button>
+        <button class="sub" data-sub="out-comp">Comparison</button>
+      </div>
+    </div>
+
+    <!-- OUT: BROWSE -->
+    <section id="out-browse">
+      <div class="card">
+        <h3 style="margin:0 0 8px 0;">Filters</h3>
+        <div class="chips" id="out-chips">
+          <button class="chip" data-days="3">Last 3</button>
+          <button class="chip" data-days="7">Last 7</button>
+          <button class="chip" data-days="30">Last 30</button>
+          <button class="chip" data-month="this">This Month</button>
+        </div>
+        <div class="grid" style="margin-top:10px">
+          <div><label>Party</label><select id="out-party"><option value="">All</option></select></div>
+          <div><label>Yarn</label><select id="out-yarn"><option value="">All</option></select></div>
+          <div><label>Mill</label><select id="out-mill"><option value="">All</option></select></div>
+          <div><label>Challan</label><input id="out-challan" type="text" placeholder="Number"></div>
+          <div><label>Date From</label><input id="out-from" type="date"></div>
+          <div><label>Date To</label><input id="out-to" type="date"></div>
+        </div>
+        <div class="row" style="margin-top:12px">
+          <button class="btn primary" id="out-apply">Apply</button>
+          <button class="btn" id="out-reset">Reset</button>
+          <button class="btn primary" id="out-pdf">Export PDF</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="summary">
+          <div><span class="k">Total Qty:</span> <strong><span id="out-total">0</span> kg</strong></div>
+          <div><span class="k">Rows:</span> <strong id="out-rows">0</strong></div>
+          <div><span class="k" id="out-range"></span></div>
+        </div>
+      </div>
+
+      <div class="card table-wrap">
+        <table>
+          <thead>
+            <tr><th>Date</th><th>Challan</th><th>Party</th><th>Yarn</th><th>Qty</th><th>Mill</th></tr>
+          </thead>
+          <tbody id="out-tbody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- OUT: COMPARISON -->
+    <section id="out-comp" style="display:none">
+      <div class="card">
+        <h3 style="margin:0 0 8px 0;">Monthly Comparison</h3>
+        <div class="grid">
+          <div>
+            <label>Parties (multi)</label>
+            <select id="outc-parties" multiple size="8" style="min-height:160px;"></select>
+          </div>
+          <div><label>From Month</label><input id="outc-from" type="month"></div>
+          <div><label>To Month</label><input id="outc-to" type="month"></div>
+          <div>
+            <label>Group By</label>
+            <select id="outc-group">
+              <option value="total">Total</option>
+              <option value="yarn">Yarn</option>
+              <option value="mill">Mill</option>
+            </select>
+          </div>
+        </div>
+        <div class="row" style="margin-top:12px">
+          <button class="btn primary" id="outc-apply">Compare</button>
+          <button class="btn" id="outc-reset">Reset</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div id="outc-loader" class="loader" style="display:none; height:18px;"></div>
+        <div class="table-wrap" id="outc-table"></div>
+      </div>
+
+      <div class="card">
+        <div style="height:340px;"><canvas id="outc-chart"></canvas></div>
+      </div>
+    </section>
+  </section>
+
+</div>
+
+<script>
+/* ====== CONFIG ====== */
+const API_BASE = "https://script.google.com/macros/s/AKfycbyKwD2lBE_r2SkLEqE8SRa8LQgqROdVHrlE7gDZx5NmV0ID1U1-qu_loKyTO0TYbDq3YA/exec";
+
+/* ====== THEME ====== */
+const themeBtn = document.getElementById('themeBtn');
+(function initTheme(){
+  const saved = localStorage.getItem('rk_theme_master') || 'dark';
+  if(saved==='light') document.body.classList.add('light');
+  themeBtn.textContent = document.body.classList.contains('light') ? '🌞 Light' : '🌙 Dark';
+})();
+themeBtn.onclick = ()=>{
+  document.body.classList.toggle('light');
+  localStorage.setItem('rk_theme_master', document.body.classList.contains('light') ? 'light' : 'dark');
+  themeBtn.textContent = document.body.classList.contains('light') ? '🌞 Light' : '🌙 Dark';
+};
+
+/* ====== NAV ROOT TABS ====== */
+document.querySelectorAll('.tab').forEach(b=>{
+  b.onclick = ()=>{
+    document.querySelectorAll('.tab').forEach(x=>x.classList.remove('active'));
+    b.classList.add('active');
+    document.getElementById('root-incoming').style.display = b.dataset.root==='incoming' ? '' : 'none';
+    document.getElementById('root-outgoing').style.display = b.dataset.root==='outgoing' ? '' : 'none';
+  };
+});
+
+/* ====== SUBTABS SWITCH ====== */
+function bindSubtabs(scopeSelector){
+  document.querySelectorAll(`${scopeSelector} .sub`).forEach(btn=>{
+    btn.onclick = ()=>{
+      const root = btn.closest('section');
+      root.querySelectorAll('.sub').forEach(x=>x.classList.remove('active'));
+      btn.classList.add('active');
+      root.querySelectorAll('section[id^="' + btn.dataset.sub.split('-')[0] + '"]').forEach(s=>s.style.display='none');
+      document.getElementById(btn.dataset.sub).style.display = '';
+    };
+  });
+}
+bindSubtabs('#root-incoming');
+bindSubtabs('#root-outgoing');
+
+/* ====== COMMON HELPERS ====== */
+const $ = s => document.querySelector(s);
+function ddmmyyyy(iso){ const d=new Date(iso); return `${String(d.getDate()).padStart(2,'0')}-${String(d.getMonth()+1).padStart(2,'0')}-${d.getFullYear()}`; }
+function monthBounds(date){ const y=date.getFullYear(), m=date.getMonth(); const s = new Date(y,m,1), e = new Date(y,m+1,0); return [s.toISOString().slice(0,10), e.toISOString().slice(0,10)]; }
+function shimmerRows(cols=6){ return `
+  <tr class="loader-row"><td class="loader-cell" colspan="${cols}"><div class="loader"></div></td></tr>
+  <tr class="loader-row"><td class="loader-cell" colspan="${cols}"><div class="loader"></div></td></tr>
+  <tr class="loader-row"><td class="loader-cell" colspan="${cols}"><div class="loader"></div></td></tr>
+`;}
+
+/* =========================================================
+   INCOMING — BROWSE
+========================================================= */
+const IN = {
+  party: $('#in-party'), yarn: $('#in-yarn'), fabric: $('#in-fabric'),
+  challan: $('#in-challan'), from: $('#in-from'), to: $('#in-to'),
+  tbody: $('#in-tbody'), total: $('#in-total'), rows: $('#in-rows'), range: $('#in-range')
+};
+async function in_fetch(params={}){
+  IN.tbody.innerHTML = shimmerRows(6);
+  const url = new URL(API_BASE);
+  url.searchParams.set('route','getIncoming');
+  Object.keys(params).forEach(k=>{ if(params[k]!=='' && params[k]!=null) url.searchParams.set(k, params[k]); });
+  const r = await fetch(url); const j = await r.json();
+  if(!j.ok){ IN.tbody.innerHTML = `<tr><td colspan="6">${j.error}</td></tr>`; return; }
+
+  const fill = (el, list)=> el.innerHTML = `<option value="">All</option>` + (list||[]).map(v=>`<option>${v}</option>`).join('');
+  fill(IN.party, j.meta.parties); fill(IN.yarn, j.meta.yarns); fill(IN.fabric, j.meta.fabrics);
+
+  if(!j.data.length){ IN.tbody.innerHTML = `<tr><td colspan="6">No data</td></tr>`; }
+  else {
+    IN.tbody.innerHTML = j.data.map(r=>`
+      <tr>
+        <td data-label="Date">${ddmmyyyy(r.date)}</td>
+        <td data-label="Challan">${r.challan}</td>
+        <td data-label="Party">${r.party}</td>
+        <td data-label="Yarn">${r.yarn}</td>
+        <td data-label="Fabric">${r.fabric}</td>
+        <td data-label="Qty" class="qty">${Number(r.qty).toLocaleString()}</td>
+      </tr>
+    `).join('');
+  }
+  IN.total.textContent = j.data.reduce((a,x)=>a+Number(x.qty||0),0).toLocaleString();
+  IN.rows.textContent  = j.data.length;
+  IN.range.textContent = `${ddmmyyyy(j.meta.range.from)} → ${ddmmyyyy(j.meta.range.to)}`;
+}
+$('#in-apply').onclick = ()=>{
+  const p={}; if(IN.party.value)p.party=IN.party.value; if(IN.yarn.value)p.yarn=IN.yarn.value;
+  if(IN.fabric.value)p.fabric=IN.fabric.value; if(IN.challan.value)p.challan=IN.challan.value;
+  if(IN.from.value)p.dateFrom=IN.from.value; if(IN.to.value)p.dateTo=IN.to.value; in_fetch(p);
+};
+$('#in-reset').onclick = ()=>{ IN.party.value=IN.yarn.value=IN.fabric.value=IN.challan.value=''; IN.from.value=IN.to.value=''; document.querySelectorAll('#in-chips .chip').forEach(c=>c.classList.remove('active')); in_fetch({lastDays:3}); };
+$('#in-chips').addEventListener('click',(e)=>{
+  const t=e.target.closest('.chip'); if(!t) return;
+  document.querySelectorAll('#in-chips .chip').forEach(c=>c.classList.remove('active')); t.classList.add('active');
+  const p={}; if(t.dataset.days) p.lastDays=t.dataset.days; if(t.dataset.month==='this'){ const [s,e]=monthBounds(new Date()); p.dateFrom=s; p.dateTo=e; } IN.from.value=IN.to.value=''; in_fetch(p);
+});
+$('#in-pdf').onclick = ()=>{
+  const q=new URLSearchParams(); if(IN.party.value)q.set('party',IN.party.value); if(IN.yarn.value)q.set('yarn',IN.yarn.value);
+  if(IN.fabric.value)q.set('fabric',IN.fabric.value); if(IN.challan.value)q.set('challan',IN.challan.value);
+  if(IN.from.value)q.set('dateFrom',IN.from.value); if(IN.to.value)q.set('dateTo',IN.to.value);
+  window.open(API_BASE+'?route=exportIncomingPDF&'+q.toString(),'_blank');
+};
+
+/* =========================================================
+   INCOMING — COMPARISON
+========================================================= */
+const INC = {
+  parties: $('#inc-parties'), from: $('#inc-from'), to: $('#inc-to'), group: $('#inc-group'),
+  loader: $('#inc-loader'), table: $('#inc-table'), chartEl: $('#inc-chart'), chart: null
+};
+function ymDefaultInc(){
+  const now=new Date(); const y=now.getFullYear(), m=String(now.getMonth()+1).padStart(2,'0'); const to=`${y}-${m}`;
+  const prev=new Date(y,now.getMonth()-5,1); const from=`${prev.getFullYear()}-${String(prev.getMonth()+1).padStart(2,'0')}`;
+  if(!INC.from.value)INC.from.value=from; if(!INC.to.value)INC.to.value=to;
+}
+async function inc_initParties(){
+  const url=new URL(API_BASE); url.searchParams.set('route','listIncomingParties');
+  const r=await fetch(url); const j=await r.json();
+  if(j.ok) INC.parties.innerHTML=(j.parties||[]).map(p=>`<option>${p}</option>`).join('');
+}
+async function inc_fetch(){
+  INC.loader.style.display=''; INC.table.innerHTML=''; if(INC.chart){INC.chart.destroy();INC.chart=null;}
+  const url=new URL(API_BASE); url.searchParams.set('route','getIncomingMonths');
+  url.searchParams.set('fromMonth',INC.from.value); url.searchParams.set('toMonth',INC.to.value); url.searchParams.set('groupBy',INC.group.value);
+  const selected=Array.from(INC.parties.selectedOptions).map(o=>o.value).join(','); if(selected) url.searchParams.set('party',selected);
+  const r=await fetch(url); const j=await r.json(); INC.loader.style.display='none';
+  if(!j.ok){ INC.table.innerHTML=`<div style="color:#ff8a8a">${j.error}</div>`; return; }
+  renderMatrixTable(INC.table,j.months,j.series);
+  INC.chart = renderChart(INC.chartEl,j.months,j.series);
+}
+$('#inc-apply').onclick=inc_fetch;
+$('#inc-reset').onclick=()=>{ Array.from(INC.parties.options).forEach(o=>o.selected=false); INC.group.value='total'; INC.from.value=INC.to.value=''; ymDefaultInc(); inc_fetch(); };
+
+/* =========================================================
+   INCOMING — SHARE ANALYSIS
+========================================================= */
+const ISH = {
+  mode: $('#ish-mode'), group: $('#ish-group'),
+  from: $('#ish-from'), to: $('#ish-to'), fromm: $('#ish-fromm'), tom: $('#ish-tom'),
+  loader: $('#ish-loader'), table: $('#ish-table'), chartEl: $('#ish-chart'), chart: null
+};
+function ish_toggleMode(){
+  const rangeEls = document.querySelectorAll('.ish-range-only');
+  const monthEls = document.querySelectorAll('.ish-month-only');
+  const isMonthly = ISH.mode.value==='monthly';
+  rangeEls.forEach(e=>e.style.display=isMonthly?'none':'');
+  monthEls.forEach(e=>e.style.display=isMonthly?'':'none');
+}
+ISH.mode.addEventListener('change', ish_toggleMode);
+
+function ishDefaults(){
+  // range default: last 30 days
+  const now=new Date(); const from=new Date(now.getFullYear(),now.getMonth(),now.getDate()-30);
+  ISH.from.value = from.toISOString().slice(0,10);
+  ISH.to.value   = now.toISOString().slice(0,10);
+  // monthly default: last 6 months
+  const y=now.getFullYear(), m=String(now.getMonth()+1).padStart(2,'0'); ISH.tom.value=`${y}-${m}`;
+  const prev=new Date(y,now.getMonth()-5,1); ISH.fromm.value=`${prev.getFullYear()}-${String(prev.getMonth()+1).padStart(2,'0')}`;
+}
+async function ish_fetch(){
+  ISH.loader.style.display=''; ISH.table.innerHTML=''; if(ISH.chart){ ISH.chart.destroy(); ISH.chart=null; }
+
+  const url=new URL(API_BASE); url.searchParams.set('route','getIncomingShare'); url.searchParams.set('groupBy',ISH.group.value); url.searchParams.set('mode',ISH.mode.value);
+
+  if(ISH.mode.value==='monthly'){
+    url.searchParams.set('fromMonth', ISH.fromm.value);
+    url.searchParams.set('toMonth', ISH.tom.value);
+  } else {
+    url.searchParams.set('dateFrom', ISH.from.value);
+    url.searchParams.set('dateTo', ISH.to.value);
+  }
+
+  const r=await fetch(url); const j=await r.json(); ISH.loader.style.display='none';
+  if(!j.ok){ ISH.table.innerHTML=`<div style="color:#ff8a8a">${j.error}</div>`; return; }
+
+  if(ISH.mode.value==='monthly'){
+    // monthly table: series rows x months
+    renderMatrixTable(ISH.table, j.months, j.series);
+    // chart: multi-series bar (clear for share evolution); single series → line
+    ISH.chart = renderChart(ISH.chartEl, j.months, j.series);
+  } else {
+    // range mode: table label/qty/share + donut chart
+    const rows = (j.data||[]).map(x=>`<tr><td>${x.label || '(Blank)'}</td><td class="qty">${Number(x.qty).toLocaleString()}</td><td class="qty">${x.share.toFixed(1)}%</td></tr>`).join('');
+    ISH.table.innerHTML = `<table style="width:100%; border-collapse:collapse">
+      <thead><tr><th>${ISH.group.value.toUpperCase()}</th><th>Qty</th><th>Share %</th></tr></thead>
+      <tbody>${rows || '<tr><td colspan="3">No data</td></tr>'}</tbody>
+    </table>`;
+
+    // donut
+    const labels=(j.data||[]).map(x=>x.label || '(Blank)');
+    const data  =(j.data||[]).map(x=>x.qty);
+    const ctx = ISH.chartEl.getContext('2d');
+    ISH.chart = new Chart(ctx, {
+      type:'doughnut',
+      data:{ labels, datasets:[{ data }] },
+      options:{ responsive:true, maintainAspectRatio:false, plugins:{ legend:{ labels:{ color: document.body.classList.contains('light') ? '#111520' : '#eef2f8' }}} }
+    });
+  }
+}
+$('#ish-apply').onclick=ish_fetch;
+$('#ish-reset').onclick=()=>{ ishDefaults(); ish_fetch(); };
+
+/* =========================================================
+   OUTGOING — BROWSE
+========================================================= */
+const OUT = {
+  party: $('#out-party'), yarn: $('#out-yarn'), mill: $('#out-mill'),
+  challan: $('#out-challan'), from: $('#out-from'), to: $('#out-to'),
+  tbody: $('#out-tbody'), total: $('#out-total'), rows: $('#out-rows'), range: $('#out-range')
+};
+async function out_fetch(params={}){
+  OUT.tbody.innerHTML = shimmerRows(6);
+  const url = new URL(API_BASE); url.searchParams.set('route','getOutgoing');
+  Object.keys(params).forEach(k=>{ if(params[k]!=='' && params[k]!=null) url.searchParams.set(k, params[k]); });
+  const r = await fetch(url); const j = await r.json();
+  if(!j.ok){ OUT.tbody.innerHTML = `<tr><td colspan="6">${j.error}</td></tr>`; return; }
+
+  // quick dropdown fill from data (meta)
+  const uniq = (arr)=> `<option value="">All</option>${(arr||[]).map(v=>`<option>${v}</option>`).join('')}`;
+  OUT.party.innerHTML = uniq(j.meta.parties);
+  OUT.yarn.innerHTML  = uniq(j.meta.yarns);
+  OUT.mill.innerHTML  = uniq(j.meta.mills);
+
+  if(!j.data.length){ OUT.tbody.innerHTML = `<tr><td colspan="6">No data</td></tr>`; }
+  else {
+    OUT.tbody.innerHTML = j.data.map(r=>`
+      <tr>
+        <td data-label="Date">${ddmmyyyy(r.date)}</td>
+        <td data-label="Challan">${r.challan}</td>
+        <td data-label="Party">${r.party}</td>
+        <td data-label="Yarn">${r.yarn}</td>
+        <td data-label="Qty" class="qty">${Number(r.qty).toLocaleString()}</td>
+        <td data-label="Mill">${r.mill || ''}</td>
+      </tr>
+    `).join('');
+  }
+  OUT.total.textContent = j.data.reduce((a,x)=>a+Number(x.qty||0),0).toLocaleString();
+  OUT.rows.textContent  = j.data.length;
+  OUT.range.textContent = `${ddmmyyyy(j.meta.range.from)} → ${ddmmyyyy(j.meta.range.to)}`;
+}
+$('#out-apply').onclick=()=>{
+  const p={}; if(OUT.party.value)p.party=OUT.party.value; if(OUT.yarn.value)p.yarn=OUT.yarn.value; if(OUT.mill.value)p.mill=OUT.mill.value;
+  if(OUT.challan.value)p.challan=OUT.challan.value; if(OUT.from.value)p.dateFrom=OUT.from.value; if(OUT.to.value)p.dateTo=OUT.to.value; out_fetch(p);
+};
+$('#out-reset').onclick=()=>{ OUT.party.value=OUT.yarn.value=OUT.mill.value=OUT.challan.value=''; OUT.from.value=OUT.to.value=''; document.querySelectorAll('#out-chips .chip').forEach(c=>c.classList.remove('active')); out_fetch({lastDays:3}); };
+$('#out-chips').addEventListener('click',(e)=>{
+  const t=e.target.closest('.chip'); if(!t) return;
+  document.querySelectorAll('#out-chips .chip').forEach(c=>c.classList.remove('active')); t.classList.add('active');
+  const p={}; if(t.dataset.days)p.lastDays=t.dataset.days; if(t.dataset.month==='this'){ const [s,e]=monthBounds(new Date()); p.dateFrom=s; p.dateTo=e; }
+  OUT.from.value=OUT.to.value=''; out_fetch(p);
+});
+$('#out-pdf').onclick=()=>{
+  const q=new URLSearchParams(); if(OUT.party.value)q.set('party',OUT.party.value); if(OUT.yarn.value)q.set('yarn',OUT.yarn.value); if(OUT.mill.value)q.set('mill',OUT.mill.value);
+  if(OUT.challan.value)q.set('challan',OUT.challan.value); if(OUT.from.value)q.set('dateFrom',OUT.from.value); if(OUT.to.value)q.set('dateTo',OUT.to.value);
+  window.open(API_BASE+'?route=exportOutgoingPDF&'+q.toString(),'_blank');
+};
+
+/* =========================================================
+   OUTGOING — COMPARISON
+========================================================= */
+const OUTC = {
+  parties: $('#outc-parties'), from: $('#outc-from'), to: $('#outc-to'), group: $('#outc-group'),
+  loader: $('#outc-loader'), table: $('#outc-table'), chartEl: $('#outc-chart'), chart: null
+};
+function ymDefaultOut(){
+  const now=new Date(); const y=now.getFullYear(), m=String(now.getMonth()+1).padStart(2,'0'); const to=`${y}-${m}`;
+  const prev=new Date(y,now.getMonth()-5,1); const from=`${prev.getFullYear()}-${String(prev.getMonth()+1).padStart(2,'0')}`;
+  if(!OUTC.from.value)OUTC.from.value=from; if(!OUTC.to.value)OUTC.to.value=to;
+}
+async function outc_initParties(){
+  const url=new URL(API_BASE); url.searchParams.set('route','listOutgoingParties');
+  const r=await fetch(url); const j=await r.json();
+  if(j.ok) OUTC.parties.innerHTML=(j.parties||[]).map(p=>`<option>${p}</option>`).join('');
+}
+async function outc_fetch(){
+  OUTC.loader.style.display=''; OUTC.table.innerHTML=''; if(OUTC.chart){OUTC.chart.destroy();OUTC.chart=null;}
+  const url=new URL(API_BASE); url.searchParams.set('route','getOutgoingMonths');
+  url.searchParams.set('fromMonth',OUTC.from.value); url.searchParams.set('toMonth',OUTC.to.value); url.searchParams.set('groupBy',OUTC.group.value);
+  const selected=Array.from(OUTC.parties.selectedOptions).map(o=>o.value).join(','); if(selected) url.searchParams.set('party',selected);
+  const r=await fetch(url); const j=await r.json(); OUTC.loader.style.display='none';
+  if(!j.ok){ OUTC.table.innerHTML=`<div style="color:#ff8a8a">${j.error}</div>`; return; }
+  renderMatrixTable(OUTC.table,j.months,j.series);
+  OUTC.chart = renderChart(OUTC.chartEl,j.months,j.series);
+}
+$('#outc-apply').onclick=outc_fetch;
+$('#outc-reset').onclick=()=>{ Array.from(OUTC.parties.options).forEach(o=>o.selected=false); OUTC.group.value='total'; OUTC.from.value=OUTC.to.value=''; ymDefaultOut(); outc_fetch(); };
+
+/* =========================================================
+   MATRIX TABLE & CHART RENDERERS (shared)
+========================================================= */
+function renderMatrixTable(container, months, series){
+  if(!months.length){ container.innerHTML='<div>No data</div>'; return; }
+  let thead = `<thead><tr><th>Series</th>${months.map(m=>`<th>${m}</th>`).join('')}<th>Total</th></tr></thead>`;
+  let rows = '';
+  series.forEach(s=>{
+    const total = s.data.reduce((a,x)=>a+(x.qty||0),0);
+    rows += `<tr>
+      <td>${s.label}</td>
+      ${s.data.map(x=>`<td class="qty">${Number(x.qty).toLocaleString()}</td>`).join('')}
+      <td class="qty"><strong>${Number(total).toLocaleString()}</strong></td>
+    </tr>`;
+  });
+  container.innerHTML = `<table style="width:100%; border-collapse:collapse;">${thead}<tbody>${rows}</tbody></table>`;
+}
+function renderChart(canvasEl, labels, series){
+  const ctx = canvasEl.getContext('2d');
+  const single = series.length <= 1;
+  const type = single ? 'line' : 'bar';
+  const isLight = document.body.classList.contains('light');
+  const gridColor = isLight ? '#d5d7dc' : '#2f3541';
+  const tickColor = isLight ? '#111520' : '#eef2f8';
+
+  const datasets = series.map((s,i)=>{
+    const base = { label:s.label, data:s.data.map(x=>x.qty), tension:0.35, fill: single };
+    if(single){
+      const grad = ctx.createLinearGradient(0,0,0,canvasEl.height);
+      grad.addColorStop(0,'rgba(102,209,255,.35)'); grad.addColorStop(1,'rgba(102,209,255,.02)');
+      base.backgroundColor = grad; base.borderColor = '#66d1ff'; base.pointRadius = 3;
+    }
+    return base;
+  });
+
+  return new Chart(ctx,{
+    type,
+    data:{ labels, datasets },
+    options:{
+      responsive:true, maintainAspectRatio:false,
+      scales:{ x:{ grid:{color:gridColor}, ticks:{color:tickColor} }, y:{ grid:{color:gridColor}, ticks:{color:tickColor}, beginAtZero:true } },
+      plugins:{ legend:{ labels:{ color:tickColor } } }
+    }
+  });
+}
+
+/* ====== INIT ====== */
+(async function initAll(){
+  // incoming browse default
+  await in_fetch({lastDays:3});
+  // incoming comparison defaults
+  await inc_initParties(); ymDefaultInc(); await inc_fetch();
+  // share analysis defaults
+  ishDefaults(); ish_toggleMode(); await ish_fetch();
+  // outgoing browse default
+  await out_fetch({lastDays:3});
+  // outgoing comparison defaults
+  await outc_initParties(); ymDefaultOut(); await outc_fetch();
+})();
+</script>
+</body>
+</html>
